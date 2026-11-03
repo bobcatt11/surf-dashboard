@@ -323,6 +323,10 @@ function showSurfSpots() {
 
     // The row of 4 time blocks for the day
     if (spot.dayBlocks) {
+      // The day's high and low tides for this spot
+      spotItem.appendChild(makeElement("span", "spot-tides",
+        describeTides(findTides(spot.waveHourly, forecastDay.date))));
+
       const blockRow = makeElement("div", "time-blocks", "");
       for (const block of spot.dayBlocks) {
         blockRow.appendChild(makeSpotBlockBox(block));
@@ -412,6 +416,58 @@ function findBestBlock(dayBlocks) {
   return bestBlock;
 }
 
+// ---------- Tides ----------
+
+// Turn an hour on the 24-hour clock into friendly text: 5 → "5 AM", 13 → "1 PM"
+function formatHour(hour) {
+  const suffix = hour >= 12 ? "PM" : "AM";
+  const hourOnClock = hour % 12 === 0 ? 12 : hour % 12;
+  return hourOnClock + " " + suffix;
+}
+
+// Find the high and low tides for one day.
+// The forecast gives the sea level for every hour (in feet). A high tide is
+// an hour where the water is higher than the hour before and not lower than
+// the hour after; a low tide is the reverse.
+// Returns a list like [{ type: "High", hour: 5, height: 5.1 }, ...],
+// or an empty list if the forecast has no tide data.
+function findTides(hourlyData, date) {
+  const times = hourlyData.time;
+  const heights = hourlyData.sea_level_height_msl;
+  const tides = [];
+  if (!heights) {
+    return tides;
+  }
+
+  // Start at 1 and stop 1 early, because each hour is compared with its neighbours
+  for (let position = 1; position < times.length - 1; position++) {
+    const before = heights[position - 1];
+    const now = heights[position];
+    const after = heights[position + 1];
+    // Skip hours with missing data, and hours that aren't on the chosen day
+    if (before === null || now === null || after === null || times[position].slice(0, 10) !== date) {
+      continue;
+    }
+    const hour = Number(times[position].slice(11, 13));
+    if (now > before && now >= after) {
+      tides.push({ type: "High", hour: hour, height: now });
+    } else if (now < before && now <= after) {
+      tides.push({ type: "Low", hour: hour, height: now });
+    }
+  }
+  return tides;
+}
+
+// Turn the day's tides into one line of text, like
+// "Tides: Low 4 AM (0.3 ft) · High 10 AM (4.9 ft)"
+function describeTides(tides) {
+  if (tides.length === 0) {
+    return "Tide times unavailable";
+  }
+  const parts = tides.map(tide => tide.type + " " + formatHour(tide.hour) + " (" + tide.height.toFixed(1) + " ft)");
+  return "Tides: " + parts.join(" · ");
+}
+
 // Build the box for one of a spot's time blocks.
 // Past blocks and blocks with no data get a plain grey box;
 // the rest are coloured by their score.
@@ -481,7 +537,7 @@ function loadSpotForecasts() {
   const spotWaveUrl = "https://marine-api.open-meteo.com/v1/marine?latitude=" + latitudes
     + "&longitude=" + longitudes
     + "&current=wave_height"
-    + "&hourly=wave_height,wave_period,wave_direction"
+    + "&hourly=wave_height,wave_period,wave_direction,sea_level_height_msl"
     + "&forecast_days=7&timezone=America/Los_Angeles&length_unit=imperial";
   const spotWindUrl = "https://api.open-meteo.com/v1/forecast?latitude=" + latitudes
     + "&longitude=" + longitudes

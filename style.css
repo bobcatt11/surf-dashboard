@@ -212,6 +212,13 @@ h1 {
   letter-spacing: 0.03em;
 }
 
+/* The "Tides: Low 4 AM (0.3 ft) · High 10 AM (4.9 ft)" line above the time blocks */
+.spot-tides {
+  display: block;
+  margin: 0 0 10px 0;
+  font-size: 0.9rem;
+}
+
 /* ---------- 5-day forecast inside a spot card ---------- */
 /* The open/close box sits under today's blocks, with a dashed line above */
 .five-day {
